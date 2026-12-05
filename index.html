@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ملاحظاتي</title>
+<style>
+:root{--bg:#0b0b10;--card:#17141f;--card2:#1e1a29;--accent:#b9a6ff;--accent2:#8f7bff;--txt:#efeaff;--muted:#8d86a3;--ok:#5ad19a;--err:#ff7a7a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;padding:16px 14px 40px;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0;font-weight:700}
+h1 span{color:var(--accent)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);display:inline-block;margin-inline-start:6px;transition:.3s}
+.dot.on{background:var(--ok)}
+.dot.off{background:var(--err)}
+.write{background:var(--card);border-radius:16px;padding:12px;border:1px solid #2a2438}
+textarea{width:100%;min-height:96px;resize:vertical;background:transparent;border:0;outline:none;color:var(--txt);font:inherit;font-size:16px;line-height:1.5}
+textarea::placeholder{color:#6f6884}
+.row{display:flex;gap:8px;margin-top:8px;align-items:center}
+button{font:inherit;border:0;border-radius:12px;padding:11px 18px;cursor:pointer;transition:.15s;font-weight:600}
+button:active{transform:scale(.97)}
+.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#120e1e;flex:1}
+.ghost{background:#241f31;color:var(--txt)}
+#list{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card2);border:1px solid #2c2639;border-radius:14px;padding:12px 14px}
+.txt{white-space:pre-wrap;word-break:break-word;font-size:15.5px;line-height:1.55;margin-bottom:10px}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.time{color:var(--muted);font-size:12px}
+.acts{display:flex;gap:8px}
+.acts button{padding:8px 14px;font-size:13px;border-radius:10px}
+.copy{background:#2b2540;color:var(--accent)}
+.del{background:#2b2028;color:#ff9c9c;padding:8px 12px!important}
+.empty{color:var(--muted);text-align:center;padding:26px 10px;font-size:14px}
+footer{margin-top:26px;text-align:center}
+.dl{display:inline-flex;align-items:center;gap:8px;text-decoration:none;background:#201b2c;color:var(--accent);border:1px solid #322a46;padding:11px 18px;border-radius:12px;font-size:14px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);background:#2b2540;color:var(--txt);padding:10px 18px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;border:1px solid #3a3150}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#gate{position:fixed;inset:0;background:#0b0b10;display:flex;align-items:center;justify-content:center;z-index:50;padding:24px}
+.gatebox{background:var(--card);border:1px solid #2c2639;border-radius:18px;padding:24px 20px;width:100%;max-width:320px;text-align:center}
+.lock{font-size:30px;margin-bottom:8px}
+.gtitle{font-size:15px;margin-bottom:16px;color:var(--txt)}
+#pw{width:100%;background:#241f31;border:1px solid #322a46;border-radius:12px;padding:12px;color:var(--txt);font:inherit;text-align:center;letter-spacing:4px;font-size:18px;margin-bottom:10px;outline:none}
+.gerr{color:#ff9c9c;font-size:13px;margin-top:10px;min-height:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ملاحظاتي <span>•</span></h1>
+  <div><span class="time" id="stat">جاهز</span><span class="dot" id="dot"></span></div>
+</header>
+
+<div class="write">
+  <textarea id="inp" placeholder="اكتب الكلمة أو الملاحظة هنا..."></textarea>
+  <div class="row">
+    <button class="primary" id="save">تم</button>
+    <button class="ghost" id="refresh" title="تحديث">تحديث</button>
+  </div>
+</div>
+
+<div id="list"><div class="empty">لسه مفيش حاجة محفوظة</div></div>
+
+<footer><a class="dl" id="dl" href="app.apk" download>⬇ نزّل التطبيق</a></footer>
+<div id="toast"></div>
+
+<div id="gate">
+  <div class="gatebox">
+    <div class="lock">🔒</div>
+    <div class="gtitle">الموقع محمي بكلمة سر</div>
+    <input id="pw" type="password" inputmode="numeric" placeholder="كلمة السر" autocomplete="off">
+    <button class="primary" id="enter">دخول</button>
+    <div class="gerr" id="gerr"></div>
+  </div>
+</div>
+<script>
+var SUPA="https://cdldoiejqblhaelnkbzo.supabase.co", KEY="sb_publishable_FjvmnOUqpMAhslKaH8DB2A_eI-s7dbr";
+var API=SUPA+"/rest/v1/notes", PASS="1234", H={"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json"};
+var notes=[], busy=false;
+function $(i){return document.getElementById(i)}
+function toast(m){var t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},1800)}
+function setStat(s,cls){$("stat").textContent=s;var d=$("dot");d.className="dot "+(cls||"")}
+function fmt(ts){try{var d=new Date(ts);return d.toLocaleString("ar-EG",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}catch(e){return""}}
+function esc(s){return s}
+function render(){
+  var l=$("list");
+  if(!notes.length){l.innerHTML='<div class="empty">لسه مفيش حاجة محفوظة</div>';return}
+  l.innerHTML="";
+  notes.forEach(function(n){
+    var c=document.createElement("div");c.className="card";
+    var t=document.createElement("div");t.className="txt";t.textContent=n.text;
+    var m=document.createElement("div");m.className="meta";
+    var tm=document.createElement("div");tm.className="time";tm.textContent=fmt(n.created_at);
+    var acts=document.createElement("div");acts.className="acts";
+    var cb=document.createElement("button");cb.className="copy";cb.textContent="نسخ";
+    cb.onclick=function(){copyText(n.text)};
+    var db=document.createElement("button");db.className="del";db.textContent="✕";
+    db.onclick=function(){removeNote(n.id)};
+    acts.appendChild(cb);acts.appendChild(db);
+    m.appendChild(tm);m.appendChild(acts);
+    c.appendChild(t);c.appendChild(m);
+    l.appendChild(c);
+  });
+}
+function copyText(txt){
+  function fallback(){
+    var ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";
+    document.body.appendChild(ta);ta.focus();ta.select();
+    var ok=false;try{ok=document.execCommand("copy")}catch(e){}
+    document.body.removeChild(ta);
+    toast(ok?"اتنسخ ✅":"مقدرتش أنسخ");
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){toast("اتنسخ ✅")},fallback);
+  } else fallback();
+}
+function load(cb){
+  setStat("بيحمّل...","");
+  fetch(API+"?select=id,text,created_at&order=id.desc&limit=200",{headers:H,cache:"no-store"}).then(function(r){
+    if(!r.ok)throw new Error("http "+r.status);
+    return r.json();
+  }).then(function(data){
+    notes=Array.isArray(data)?data:[];
+    render();setStat("متزامن","on");if(cb)cb(true);
+  }).catch(function(){setStat("مش متصل","off");if(cb)cb(false)});
+}
+function saveNote(){
+  var v=$("inp").value.trim();if(!v){toast("اكتب حاجة الأول");return}
+  if(busy)return;busy=true;setStat("بيحفظ...","");
+  fetch(API,{method:"POST",headers:H,body:JSON.stringify({text:v})}).then(function(r){
+    if(!r.ok)throw new Error("save "+r.status);return true;
+  }).then(function(){
+    $("inp").value="";busy=false;setStat("اتحفظ","on");toast("اتحفظ ✅");load();
+  }).catch(function(){busy=false;setStat("الحفظ فشل","off");toast("مقدرتش أحفظ، جرّب تاني")});
+}
+function removeNote(id){
+  notes=notes.filter(function(n){return n.id!==id});render();
+  fetch(API+"?id=eq."+id,{method:"DELETE",headers:H}).then(function(){setStat("اتمسح","on")}).catch(function(){setStat("مش متصل","off")});
+}
+$("save").onclick=saveNote;
+$("refresh").onclick=function(){load(function(ok){toast(ok?"اتحدّث":"مش متصل")})};
+$("inp").addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&e.key==="Enter")saveNote()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&localStorage.getItem("np")===PASS)load()});
+setInterval(function(){if(!document.hidden&&!busy&&localStorage.getItem("np")===PASS)load()},10000);
+
+function unlock(){
+  localStorage.setItem("np",PASS);
+  $("gate").style.display="none";
+  load();
+}
+$("enter").onclick=function(){
+  if($("pw").value.trim()===PASS){unlock()}
+  else{$("gerr").textContent="كلمة السر غلط";$("pw").value=""}
+};
+$("pw").addEventListener("keydown",function(e){if(e.key==="Enter")$("enter").click()});
+if(localStorage.getItem("np")===PASS){$("gate").style.display="none";load()}
+</script>
+</body>
+</html>
